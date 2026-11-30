@@ -57,7 +57,7 @@ Backup/ripristino in Impostazioni (⚙️ in home): **Salva backup** scarica un 
 ### ROUTINES (schede di allenamento)
 Array di schede, ciascuna con `id`, `title`, `subtitle`, `category` (Petto/Upper Body/Collo/Braccia/Palestra/Riabilitazione), `duration`, `frequency`, `restSeconds` (default recupero), `notes` (array di avvertenze/consigli mostrate col pulsante ℹ️ in sessione), `suggestedDays` (opzionale), `exercises[]`.
 
-Ogni esercizio: `name`, `muscles[]` (nomi muscolo, vedi `MUSCLE_COLORS` per i colori dei pallini), `equip`, `instr`, `sets`, `reps`, `rest` (override opzionale del recupero di default), `load` (carico consigliato, es. "40-60 kg"), `section` (etichetta per raggruppare visivamente, es. "Workout A"), `warmup` (bool, badge "Riscaldamento").
+Ogni esercizio: `name`, `muscles[]` (nomi muscolo, vedi `MUSCLE_COLORS` per i colori dei pallini), `equip`, `instr`, `sets`, `reps`, `rest` (override opzionale del recupero di default), `load` (carico consigliato, es. "40-60 kg"), `section` (etichetta per raggruppare visivamente, es. "Workout A"), `warmup` (bool, badge "Riscaldamento"), `detail` (opzionale: array `[titolo, testo]`; se presente compare il pulsante "📖 Spiegazione completa" che apre `#detail-sheet`, mentre `instr` resta il testo breve nella schermata; per ora solo "Pulley basso").
 
 Schede attuali (9): `pettorali-elastici`, `upper-body-elastico`, `programma-collo`, `braccia-elastici`, `sala-pesi-domenica`, `accessori-spalla`, `lassita-lunedi`, `lassita-giovedi`, `lassita-venerdi`.
 
