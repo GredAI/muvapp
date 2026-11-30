@@ -37,6 +37,9 @@ Tutto in **localStorage** del dispositivo, nessun backend/cloud. Chiavi usate:
 - `ex_notes` — `{"routineId|nomeEsercizio": [{d:'AAAA-MM-GG', w:'peso kg', n:'nota'}]}`: peso e note per esercizio, solo schede Ego (una voce per giorno; compare "Ultima volta"). Incluso in backup/import. Dati personali: il file di backup NON va messo nel repo (pubblico).
 
 - `ac_log` — `[{d:'AAAA-MM-GG', t:ISO, id, title, done, ex, tot}]`: registro degli allenamenti (completati `done:true`, o parziali se si esce con "Termina qui"); alimenta il 🗓 Calendario (`#view-cal`, `openCal()`); le voci vecchie di `ac_history` senza dettagli compaiono come "Allenamento (dettagli non registrati)". Incluso nel backup.
+- Corsi FitActive fatti: voci di `ac_log` con `type:'course'` (`id`=`gymKey`, `start`, `end`), segnate con "Segna fatto" dalla card Oggi (`todayCoursesHTML`) o dalla settimana (`renderWeekPlan`, ora basata sui corsi selezionati in "La mia settimana" e non più su `WEEKLY_PLAN`, che resta nel codice ma inutilizzato). Nel calendario sono pallini blu.
+- `home_notes` — testo libero delle 📝 Note in home (salvataggio automatico a ogni digitazione). Incluso nel backup.
+- `ac_archived` — array di id scheda archiviate (🗄 sulla card, filtro "Archiviate" con "↩ Ripristina"). Incluso nel backup.
 - Uscita dalla sessione (✕): modal con "Esci e riprendi dopo" (mantiene `ac_active_session`, in home card ▶️ Riprendi, valida 24 h), "Termina qui" (logga parziale se almeno una serie fatta) o "Continua".
 - `body_checks` — `[{d:'AAAA-MM-GG', kg, bf, bw, mm, kcal, bm, bmi}]`: misurazioni corporee inserite a mano da "📏 Misurazioni" (variazione assoluta e % rispetto alla rilevazione precedente). Solo sul telefono, incluso nel backup; NESSUN valore nel codice (repo pubblico).
 
