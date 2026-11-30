@@ -167,6 +167,15 @@
   .my-week-day-label{color:var(--accent); font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin:14px 0 8px;}
   .my-week-day-label:first-child{margin-top:0;}
   .my-week-row{background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;}
+  .cal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:6px;}
+  .cal-dow{text-align:center; font-size:11px; color:var(--text-dim); font-weight:700;}
+  .cal-cell{aspect-ratio:1; border-radius:12px; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-size:14px; font-family:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0;}
+  .cal-cell.empty{background:transparent; border-color:transparent;}
+  .cal-cell.today{border-color:var(--accent); border-width:2px;}
+  .cal-cell.sel{background:var(--bg-card2); outline:2px solid var(--accent);}
+  .cal-dots{display:flex; gap:3px; min-height:8px;}
+  .cal-dot{width:8px; height:8px; border-radius:50%;}
   .ms-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
   .ms-f{display:block; font-size:12px; color:var(--text-dim); font-weight:600;}
   .ms-wide{grid-column:1 / -1;}
@@ -201,6 +210,7 @@
       <button class="iconbtn" onclick="openSettings()">⚙️</button>
     </div>
 
+    <div id="resume-card"></div>
     <div class="today-card" id="today-card"></div>
     <button class="week-toggle" id="week-toggle-btn" onclick="toggleWeekView()">📅 Vedi la settimana intera</button>
     <div class="week-plan" id="week-plan"></div>
@@ -225,6 +235,14 @@
       <div>
         <div class="glc-title">🔄 Cibi sostitutivi</div>
         <div class="glc-sub">Alimenti equivalenti e grammi, per la ricomposizione</div>
+      </div>
+      <span style="color:var(--text-dim);">→</span>
+    </div>
+
+    <div class="gym-link-card" onclick="openCal()">
+      <div>
+        <div class="glc-title">🗓 Calendario allenamenti</div>
+        <div class="glc-sub" id="cal-link-sub">Gli allenamenti fatti, giorno per giorno</div>
       </div>
       <span style="color:var(--text-dim);">→</span>
     </div>
@@ -361,6 +379,24 @@
     <div id="diet-body"></div>
   </div>
 
+  <!-- CALENDARIO VIEW -->
+  <div class="view" id="view-cal">
+    <div class="topbar" style="padding:0 0 10px;">
+      <button class="iconbtn" onclick="goHome()">✕</button>
+      <div class="exnum">Calendario allenamenti</div>
+      <div style="width:42px;"></div>
+    </div>
+    <div class="cal-head">
+      <button class="iconbtn" onclick="calNav(-1)">‹</button>
+      <div id="cal-title" style="font-weight:800; font-size:17px;"></div>
+      <button class="iconbtn" onclick="calNav(1)">›</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="sub" id="cal-summary" style="margin:10px 0;"></div>
+    <div id="cal-day"></div>
+    <div class="sub" style="font-size:12px;">🟢 completato · 🟠 parziale (uscito prima della fine)</div>
+  </div>
+
   <!-- MISURAZIONI VIEW -->
   <div class="view" id="view-misure">
     <div class="topbar" style="padding:0 0 10px;">
@@ -479,6 +515,17 @@
     <h3 id="notes-title">Note sulla scheda</h3>
     <ul class="notes-list" id="notes-content"></ul>
     <button class="btn btn-secondary" style="margin-top:16px;" onclick="closeNotes()">Chiudi</button>
+  </div>
+</div>
+
+<!-- EXIT MODAL -->
+<div class="modal-backdrop" id="modal-exit">
+  <div class="modal">
+    <h3>Uscire dall'allenamento?</h3>
+    <p class="sub" id="exit-sub" style="margin-bottom:14px;"></p>
+    <button class="btn btn-primary" onclick="exitKeep()">Esci e riprendi dopo</button>
+    <button class="btn btn-secondary" style="margin-top:8px;" onclick="exitEnd()">Termina qui e salva nel calendario</button>
+    <button class="btn btn-ghost" style="margin-top:8px;" onclick="closeExit()">Continua l'allenamento</button>
   </div>
 </div>
 
@@ -1270,6 +1317,7 @@ function renderWeekPlan(){
   }).join('');
 }
 function renderHome(){
+  renderResumeCard();
   renderTodayCard();
   renderCategoryChips();
   const list = document.getElementById('routine-list');
@@ -1295,6 +1343,9 @@ function renderHome(){
     const last = new Date(history[history.length-1]);
     stats.textContent = `${history.length} sessioni completate · ultima il ${last.toLocaleDateString('it-IT')}`;
   }
+  const wk = allWorkouts().filter(e => Date.now() - new Date(e.t).getTime() < 7*24*3600*1000).length;
+  const cs = document.getElementById('cal-link-sub');
+  if(cs) cs.textContent = wk + (wk === 1 ? ' allenamento' : ' allenamenti') + ' negli ultimi 7 giorni';
 }
 
 /* ============ SESSIONE ============ */
@@ -1406,23 +1457,98 @@ function goToNextExerciseOrFinish(){
 function nextExercise(){ if(session.exIndex+1 < session.routine.exercises.length){ session.exIndex++; session.setPhase='ready'; renderExercise(); } }
 function prevExercise(){ if(session.exIndex>0){ session.exIndex--; session.setPhase='ready'; renderExercise(); } }
 function skipExercise(){ goToNextExerciseOrFinish(); }
-function exitSession(){ bgStop(); releaseWakeLock(); session=null; saveSession(); showView('view-home'); renderHome(); }
+function exitSession(){
+  const n = session.progress.reduce((a,b) => a+b, 0);
+  document.getElementById('exit-sub').textContent = session.routine.title + ' · esercizio ' + (session.exIndex+1) + '/' + session.routine.exercises.length + (n ? ' · ' + n + ' serie fatte' : '') + '. Se esci e riprendi dopo, torni esattamente qui.';
+  document.getElementById('modal-exit').classList.add('active');
+}
+function closeExit(){ document.getElementById('modal-exit').classList.remove('active'); }
+function leaveSession(){ closeExit(); bgStop(); releaseWakeLock(); session = null; showView('view-home'); renderHome(); }
+function exitKeep(){ saveSession(); leaveSession(); }
+function exitEnd(){
+  if(session.progress.reduce((a,b) => a+b, 0) > 0) logWorkout(false, null);
+  clearSavedSession(); leaveSession();
+}
 function finishRoutine(){
   releaseWakeLock();
-  history.push(new Date().toISOString());
+  const nowIso = new Date().toISOString();
+  history.push(nowIso);
   localStorage.setItem('ac_history', JSON.stringify(history));
+  logWorkout(true, nowIso);
   document.getElementById('complete-summary').textContent = `Hai completato "${session.routine.title}" — ${session.routine.exercises.length} esercizi`;
   session = null;
-  saveSession();
+  clearSavedSession();
   showView('view-complete');
 }
 function goHome(){ showView('view-home'); renderHome(); }
+
+/* ============ REGISTRO ALLENAMENTI + CALENDARIO ============ */
+// ac_log = [ {d:'AAAA-MM-GG', t:ISO, id, title, done:bool, ex:n esercizi completati, tot:n esercizi} ]
+function isoLocal(dt){ return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); }
+function loadLog(){ try{ return JSON.parse(localStorage.getItem('ac_log') || '[]'); }catch(e){ return []; } }
+function logWorkout(done, t){
+  const r = session.routine;
+  const exDone = r.exercises.filter((e, i) => session.progress[i] >= e.sets).length;
+  const iso = t || new Date().toISOString();
+  const log = loadLog();
+  log.push({ d: isoLocal(new Date(iso)), t: iso, id: r.id, title: r.title, done: !!done, ex: exDone, tot: r.exercises.length });
+  localStorage.setItem('ac_log', JSON.stringify(log));
+}
+function allWorkouts(){
+  const log = loadLog();
+  const ts = new Set(log.map(e => e.t));
+  const legacy = history.filter(h => !ts.has(h)).map(h => ({ d: isoLocal(new Date(h)), t: h, id: '', title: 'Allenamento (dettagli non registrati)', done: true, legacy: true }));
+  return log.concat(legacy).sort((a,b) => a.t < b.t ? -1 : 1);
+}
+const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+let calY = 0, calM = 0, calSel = '';
+function openCal(){ const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); calSel = isoLocal(n); showView('view-cal'); renderCal(); }
+function calNav(delta){ calM += delta; if(calM < 0){ calM = 11; calY--; } if(calM > 11){ calM = 0; calY++; } renderCal(); }
+function calPick(d){ calSel = d; renderCal(); }
+function renderCal(){
+  const all = allWorkouts();
+  const byDay = {};
+  all.forEach(e => { (byDay[e.d] = byDay[e.d] || []).push(e); });
+  document.getElementById('cal-title').textContent = MESI[calM] + ' ' + calY;
+  const first = (new Date(calY, calM, 1).getDay() + 6) % 7;
+  const days = new Date(calY, calM + 1, 0).getDate();
+  const today = isoLocal(new Date());
+  let html = ['L','M','M','G','V','S','D'].map(x => '<div class="cal-dow">' + x + '</div>').join('');
+  for(let i = 0; i < first; i++) html += '<div class="cal-cell empty"></div>';
+  let monthCount = 0;
+  for(let d = 1; d <= days; d++){
+    const key = calY + '-' + String(calM+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    const list = byDay[key] || [];
+    monthCount += list.length;
+    const dots = list.slice(0, 3).map(e => '<span class="cal-dot" style="background:' + (e.done ? '#34C759' : '#FF9500') + '"></span>').join('');
+    html += '<button class="cal-cell' + (key === today ? ' today' : '') + (key === calSel ? ' sel' : '') + '" onclick="calPick(\'' + key + '\')"><span>' + d + '</span><span class="cal-dots">' + dots + '</span></button>';
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+  document.getElementById('cal-summary').textContent = monthCount + (monthCount === 1 ? ' allenamento' : ' allenamenti') + ' a ' + MESI[calM].toLowerCase() + ' · ' + all.length + ' in totale';
+  const sel = byDay[calSel] || [];
+  const dt = new Date(calSel + 'T12:00:00').toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long'});
+  let det = '<div style="font-weight:800; margin-bottom:8px; text-transform:capitalize;">' + dt + '</div>';
+  if(!sel.length) det += '<div class="card" style="color:var(--text-dim); font-size:14px;">Nessun allenamento registrato.</div>';
+  sel.forEach(e => {
+    const hh = e.legacy ? '' : new Date(e.t).toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}) + ' · ';
+    const st = e.legacy ? '' : (e.done ? 'completato' : 'parziale (' + e.ex + '/' + e.tot + ' esercizi)');
+    det += '<div class="ms-row"><div class="ms-head"><span>' + (e.done ? '🟢' : '🟠') + ' ' + e.title + '</span><button class="iconbtn" style="width:34px; height:34px; font-size:14px;" onclick="deleteWorkout(\'' + e.t + '\')">🗑</button></div><div class="ms-v">' + hh + st + '</div></div>';
+  });
+  document.getElementById('cal-day').innerHTML = det;
+}
+function deleteWorkout(t){
+  if(!confirm('Eliminare questo allenamento dal calendario?')) return;
+  localStorage.setItem('ac_log', JSON.stringify(loadLog().filter(e => e.t !== t)));
+  history = history.filter(h => h !== t);
+  localStorage.setItem('ac_history', JSON.stringify(history));
+  renderCal();
+}
 
 /* ============ RIPRESA ALLENAMENTO (dopo cambio app / chiusura) ============ */
 const SESSION_KEY = 'ac_active_session';
 function saveSession(){
   try{
-    if(!session){ localStorage.removeItem(SESSION_KEY); return; }
+    if(!session) return;
     const restOn = document.getElementById('overlay-rest').classList.contains('active') && restState && !restState.paused;
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       id: session.routine.id, exIndex: session.exIndex, progress: session.progress,
@@ -1445,6 +1571,33 @@ function tryResumeSession(){
   showToast('Allenamento ripreso: ' + routine.title.split(' — ')[0] + ' · esercizio ' + (session.exIndex + 1) + '/' + routine.exercises.length, 4500);
   if(d.restEnd && d.restEnd - Date.now() > 1500){ startRest(Math.round((d.restEnd - Date.now())/1000), d.restKind === 'work' ? 'work' : 'rest'); }
   return true;
+}
+
+function clearSavedSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
+function getSavedSession(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }catch(e){}
+  if(!d || !Array.isArray(d.progress) || Date.now() - d.t > 24*3600*1000) return null;
+  const routine = ROUTINES.find(r => r.id === d.id);
+  return routine ? { d: d, routine: routine } : null;
+}
+function resumeSaved(){
+  const sv = getSavedSession(); if(!sv) return;
+  const routine = sv.routine, d = sv.d;
+  session = { routine, exIndex: Math.min(d.exIndex || 0, routine.exercises.length - 1),
+              progress: routine.exercises.map((e, i) => d.progress[i] || 0), setPhase: d.setPhase || 'ready' };
+  showView('view-session');
+  requestWakeLock();
+  renderExercise();
+}
+function discardSaved(){ clearSavedSession(); renderHome(); }
+function renderResumeCard(){
+  const box = document.getElementById('resume-card');
+  const sv = (!session) ? getSavedSession() : null;
+  if(!sv){ box.innerHTML = ''; return; }
+  const ex = sv.routine.exercises[Math.min(sv.d.exIndex || 0, sv.routine.exercises.length - 1)];
+  const done = sv.d.progress[sv.d.exIndex || 0] || 0;
+  box.innerHTML = '<div class="gym-link-card" style="border:2px solid var(--accent);" onclick="resumeSaved()"><div><div class="glc-title">▶️ Riprendi allenamento</div><div class="glc-sub">' + sv.routine.title + ' · esercizio ' + ((sv.d.exIndex || 0) + 1) + '/' + sv.routine.exercises.length + ' (' + ex.name + ') · serie fatte ' + done + '/' + ex.sets + '</div></div><button class="iconbtn" style="width:34px; height:34px; font-size:14px;" onclick="event.stopPropagation(); discardSaved();">✕</button></div>';
 }
 
 /* ============ SWIPE PER CAMBIARE ESERCIZIO ============ */
@@ -1963,6 +2116,7 @@ function exportBackup(){
     gym_my_week: JSON.parse(localStorage.getItem('gym_my_week') || '{}'),
     ex_notes: JSON.parse(localStorage.getItem('ex_notes') || '{}'),
     body_checks: JSON.parse(localStorage.getItem('body_checks') || '[]'),
+    ac_log: JSON.parse(localStorage.getItem('ac_log') || '[]'),
   };
   const dateStr = new Date().toISOString().slice(0,10);
   const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
@@ -1988,6 +2142,7 @@ function importBackup(file){
       if(data.gym_my_week) localStorage.setItem('gym_my_week', JSON.stringify(data.gym_my_week));
       if(data.ex_notes) localStorage.setItem('ex_notes', JSON.stringify(data.ex_notes));
       if(data.body_checks) localStorage.setItem('body_checks', JSON.stringify(data.body_checks));
+      if(data.ac_log) localStorage.setItem('ac_log', JSON.stringify(data.ac_log));
       document.getElementById('backup-status').textContent = 'Backup importato ✓ — ricarico...';
       setTimeout(() => location.reload(), 800);
     }catch(err){
