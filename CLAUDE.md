@@ -92,6 +92,7 @@ Timer di recupero: pausa, ±15s, salta. Timer a tempo (⏱️ in sessione): fasi
 - `SUBS` + `openSubs()` / `#view-subs`: schermata "🔄 Cibi sostitutivi" (alimenti equivalenti e grammi per categoria del piano alimentare; scambi indicativi ±10-15%, da confermare col coach).
 - Misure corporee: solo l'app (campi in `#view-misure`), nessun valore nel codice: il repo è pubblico.
 
+- **Audio in background (sperimentale, `settings.bg`, default on)**: mentre un cronometro è attivo `bgStart()` riproduce un WAV quasi silenzioso in loop (`kaEl`, elemento `<audio>`) per evitare la sospensione iOS; l'allarme di fine serie/recupero usa un secondo `<audio>` (`alEl`, beep generato in JS) invece del Web Audio (che il tasto silenzioso muta e che in background è sospeso); fallback `webAlarm()`. `bgStop()` ritarda di 3,5 s. NON verificato su iPhone reale: se non funziona, il limite resta quello di iOS (nessun allarme in background senza push server).
 - **Esercizi a tempo (`dur` in secondi, es. Addominali `dur:60`)**: "Inizia Serie N" avvia il cronometro di esecuzione (overlay `#overlay-rest` con `restState.kind='work'`, pulsanti "Fine serie" / "Annulla serie"); allo scadere suona `alarm()`, la serie si segna fatta (`completeSet()`) e parte in automatico il cronometro di recupero. Ripresa sessione salva `restKind`.
 
 ## Da fare / in sospeso

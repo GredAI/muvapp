@@ -495,6 +495,10 @@
       <div class="switch" id="switch-voice" onclick="toggleSetting('voice')"><div class="knob"></div></div>
     </div>
     <div class="field">
+      <label>Suono con app in background<div class="field-sub">Sperimentale: a fine serie/recupero suona anche se sei in un'altra app o col tasto silenzioso. Può consumare più batteria.</div></label>
+      <div class="switch" id="switch-bg" onclick="toggleBg()"><div class="knob"></div></div>
+    </div>
+    <div class="field">
       <label>Recupero predefinito<div class="field-sub">Tra una serie e l'altra</div></label>
       <div class="stepper"><button onclick="stepSetting('restDefault',-15)">−</button><span class="val" id="val-restDefault">75</span><button onclick="stepSetting('restDefault',15)">+</button></div>
     </div>
@@ -1115,14 +1119,21 @@ function beep(freq=880, dur=0.12, vol=0.5){
   try{ ensureAudio(); tone(freq, audioCtx.currentTime, dur, vol, 'square'); }catch(e){}
 }
 // allarme di fine recupero: forte e lungo (3 colpi + tono finale)
+function webAlarm(){
+  try{
+    ensureAudio();
+    const t = audioCtx.currentTime + 0.02;
+    [0, 0.32, 0.64].forEach(k => tone(1175, t + k, 0.22, 0.95, 'square'));
+    tone(1568, t + 1.0, 0.7, 0.95, 'square');
+  }catch(e){}
+}
 function alarm(){
   if(settings.sound){
-    try{
-      ensureAudio();
-      const t = audioCtx.currentTime + 0.02;
-      [0, 0.32, 0.64].forEach(k => tone(1175, t + k, 0.22, 0.95, 'square'));
-      tone(1568, t + 1.0, 0.7, 0.95, 'square');
-    }catch(e){}
+    if(bgEnabled() && bgReady){
+      alEl.currentTime = 0;
+      const pr = alEl.play();
+      if(pr && pr.catch) pr.catch(() => webAlarm());
+    } else { webAlarm(); }
   }
   if(settings.voice !== false && 'speechSynthesis' in window){
     try{
@@ -1140,6 +1151,56 @@ function showToast(msg, ms){
   showToast._id = setTimeout(() => { t.style.display = 'none'; }, ms || 4000);
 }
 function buzz(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+
+/* ============ AUDIO IN BACKGROUND (sperimentale) ============ */
+// Mentre un cronometro è attivo si riproduce un audio quasi silenzioso in loop: iOS così non sospende l'app
+// quando passi a un'altra app, e il suono di fine serie/recupero parte lo stesso (anche con il tasto silenzioso).
+let kaEl = null, alEl = null, bgReady = false, bgStopId = null;
+function bgEnabled(){ return settings.bg !== false; }
+function makeWav(gen, secs){
+  const rate = 22050, n = Math.floor(secs * rate), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, str) => { for(let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4, 36 + n*2, true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40, n*2, true);
+  for(let i = 0; i < n; i++){ v.setInt16(44 + i*2, Math.max(-1, Math.min(1, gen(i / rate))) * 32767, true); }
+  return URL.createObjectURL(new Blob([buf], {type:'audio/wav'}));
+}
+function bgInit(){
+  if(kaEl) return;
+  kaEl = new Audio(makeWav(() => (Math.random() - 0.5) * 0.0006, 1));
+  kaEl.loop = true; kaEl.setAttribute('playsinline', '');
+  const sq = (f, t) => Math.sin(2*Math.PI*f*t) >= 0 ? 1 : -1;
+  alEl = new Audio(makeWav(t => {
+    if(t < 0.1) return 0;
+    const u = t - 0.1;
+    for(const k of [0, 0.32, 0.64]){ if(u >= k && u < k + 0.22) return 0.9 * sq(1175, u); }
+    if(u >= 1.0 && u < 1.7) return 0.9 * sq(1568, u);
+    return 0;
+  }, 1.9));
+  alEl.setAttribute('playsinline', '');
+}
+function bgStart(){
+  if(!settings.sound || !bgEnabled()) return;
+  try{
+    bgInit();
+    clearTimeout(bgStopId);
+    const p1 = kaEl.play();
+    if(p1 && p1.catch) p1.catch(() => {});
+    if(!alEl._unlocked){
+      const p2 = alEl.play();
+      if(p2 && p2.then) p2.then(() => { alEl.pause(); alEl.currentTime = 0; alEl._unlocked = true; }).catch(() => {});
+    }
+    bgReady = true;
+    if('mediaSession' in navigator && window.MediaMetadata){
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Muvapp — cronometro in corso', artist: 'Allenamento' });
+    }
+  }catch(e){ bgReady = false; }
+}
+function bgStop(){
+  clearTimeout(bgStopId);
+  bgStopId = setTimeout(() => { try{ if(kaEl) kaEl.pause(); }catch(e){} }, 3500);
+}
 
 /* ============ WAKE LOCK ============ */
 async function requestWakeLock(){
@@ -1345,7 +1406,7 @@ function goToNextExerciseOrFinish(){
 function nextExercise(){ if(session.exIndex+1 < session.routine.exercises.length){ session.exIndex++; session.setPhase='ready'; renderExercise(); } }
 function prevExercise(){ if(session.exIndex>0){ session.exIndex--; session.setPhase='ready'; renderExercise(); } }
 function skipExercise(){ goToNextExerciseOrFinish(); }
-function exitSession(){ releaseWakeLock(); session=null; saveSession(); showView('view-home'); renderHome(); }
+function exitSession(){ bgStop(); releaseWakeLock(); session=null; saveSession(); showView('view-home'); renderHome(); }
 function finishRoutine(){
   releaseWakeLock();
   history.push(new Date().toISOString());
@@ -1574,6 +1635,7 @@ function showView(id){
 let restEndAt = 0, lastBeepSec = -1;
 function startRest(seconds, kind){
   ensureAudio();
+  bgStart();
   kind = kind || 'rest';
   restState = { total: seconds, remaining: seconds, paused: false, kind: kind };
   const isWork = kind === 'work';
@@ -1647,7 +1709,7 @@ function skipRest(){
   if(w && session) completeSet();
 }
 function cancelWork(){ clearInterval(restTimerId); closeRestOverlay(); if(session) cancelActiveSet(); }
-function closeRestOverlay(){ document.getElementById('overlay-rest').classList.remove('active'); document.getElementById('overlay-rest').classList.remove('done'); restEndAt = 0; saveSession(); }
+function closeRestOverlay(){ bgStop(); document.getElementById('overlay-rest').classList.remove('active'); document.getElementById('overlay-rest').classList.remove('done'); restEndAt = 0; saveSession(); }
 
 /* ============ TEMPO TIMER (fasi configurabili) ============ */
 function openTempoModal(){
@@ -1750,12 +1812,14 @@ function closeNotes(){ document.getElementById('modal-notes').classList.remove('
 function openSettings(){
   document.getElementById('switch-sound').classList.toggle('on', settings.sound);
   document.getElementById('switch-voice').classList.toggle('on', !!settings.voice);
+  document.getElementById('switch-bg').classList.toggle('on', bgEnabled());
   document.getElementById('val-restDefault').textContent = settings.restDefault;
   document.getElementById('val-textScale').textContent = textScaleVal() + '%';
   document.getElementById('val-landscapeExtra').textContent = '+' + landscapeExtraVal() + '%';
   document.getElementById('modal-settings').classList.add('active');
 }
 function closeSettings(){ document.getElementById('modal-settings').classList.remove('active'); saveSettings(); }
+function toggleBg(){ settings.bg = !bgEnabled(); document.getElementById('switch-bg').classList.toggle('on', settings.bg); if(!settings.bg) bgStop(); }
 function toggleSetting(key){ settings[key] = !settings[key]; document.getElementById('switch-'+key).classList.toggle('on', settings[key]); }
 function stepSetting(key, delta){ settings[key] = Math.max(15, settings[key]+delta); document.getElementById('val-'+key).textContent = settings[key]; }
 function textScaleVal(){ return settings.textScale || 100; }
