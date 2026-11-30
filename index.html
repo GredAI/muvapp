@@ -170,6 +170,12 @@
   .home-notes .hn-title{font-weight:800; font-size:13px; color:var(--accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px;}
   .home-notes textarea{width:100%; box-sizing:border-box; min-height:110px; resize:vertical; background:var(--bg-card2); border:1px solid var(--border); border-radius:10px; color:var(--text); font-size:16px; padding:10px 12px; font-family:inherit; line-height:1.4;}
   .home-notes .hn-saved{font-size:11px; color:var(--text-dim); margin-top:6px; min-height:14px;}
+  .bal-row{background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:10px;}
+  .bal-top{display:flex; justify-content:space-between; align-items:center; font-weight:800; margin-bottom:8px;}
+  .bal-bar{height:12px; background:var(--bg-card2); border-radius:6px; overflow:hidden; display:flex;}
+  .bal-bar div{height:100%;}
+  .bal-note{font-size:12px; color:var(--text-dim); margin-top:6px; line-height:1.4;}
+  .bal-badge{font-size:11px; padding:3px 9px; border-radius:999px; font-weight:800; color:#fff;}
   .crs-block{border-top:1px solid var(--border); margin:4px 0 12px; padding-top:10px;}
   .crs-title{font-size:12px; font-weight:800; color:#3498DB; text-transform:uppercase; letter-spacing:.6px; margin-bottom:6px;}
   .crs-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0;}
@@ -259,6 +265,14 @@
       <div>
         <div class="glc-title">🗓 Calendario allenamenti</div>
         <div class="glc-sub" id="cal-link-sub">Workout e corsi fatti, giorno per giorno</div>
+      </div>
+      <span style="color:var(--text-dim);">→</span>
+    </div>
+
+    <div class="gym-link-card" onclick="openBalance()">
+      <div>
+        <div class="glc-title">⚖️ Bilancio settimanale muscoli</div>
+        <div class="glc-sub">Ego + corsi: troppo o troppo poco per ogni muscolo</div>
       </div>
       <span style="color:var(--text-dim);">→</span>
     </div>
@@ -393,6 +407,20 @@
     </div>
     <p class="sub" id="diet-intro"></p>
     <div id="diet-body"></div>
+  </div>
+
+  <!-- BILANCIO VIEW -->
+  <div class="view" id="view-balance">
+    <div class="topbar" style="padding:0 0 10px;">
+      <button class="iconbtn" onclick="goHome()">✕</button>
+      <div class="exnum">Bilancio settimanale</div>
+      <div style="width:42px;"></div>
+    </div>
+    <p class="sub">Serie a settimana per muscolo, con i workout Ego che scegli qui sotto e i corsi FitActive selezionati in "La mia settimana".</p>
+    <div class="card"><div class="hn-title" style="font-weight:800; font-size:13px; color:var(--accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px;">Workout Ego a settimana</div><div id="bal-ego"></div></div>
+    <div id="bal-body"></div>
+    <div class="card" id="bal-advice"></div>
+    <p class="sub" style="font-size:12px;">Stima indicativa: un corso a impegno pieno vale circa 10 serie, uno a impegno medio circa 5, uno leggero 2–3. Fasce generali per crescita e mantenimento: sotto 8 serie a settimana è poco, 8–20 è nella norma, sopra 20 è tanto (per gambe e glutei, che sono più muscoli insieme, 10–24). Non sostituisce il parere del coach.</p>
   </div>
 
   <!-- CALENDARIO VIEW -->
@@ -1540,6 +1568,86 @@ function finishRoutine(){
 }
 function goHome(){ showView('view-home'); renderHome(); }
 
+/* ============ BILANCIO SETTIMANALE ============ */
+let balEgo = { 'coach-w1': true, 'coach-w2': true, 'coach-w3': true };
+// schede extra (non Ego) da aggiungere al conto: volte a settimana; con gli elastici ogni serie vale circa metà
+const BAL_EXTRA = [{ id:'pettorali-elastici', factor:0.5 }];
+let balExtra = { 'pettorali-elastici': 0 };
+function extraSets(id){
+  const r = ROUTINES.find(x => x.id === id);
+  return r.exercises.filter(e => !e.warmup && MUSCLE_GROUP[(e.muscles || [])[0]]).reduce((a, e) => a + e.sets, 0);
+}
+function stepBalExtra(id, d){ balExtra[id] = Math.max(0, Math.min(3, (balExtra[id] || 0) + d)); renderBalance(); }
+const BAL_RANGE = { legs:[10, 24], chest:[8, 20], back:[8, 20], shoulders:[8, 20], biceps:[8, 20], triceps:[8, 20] };
+function courseEquivSets(w){ return Math.round(w * 10 * 10) / 10; }
+function weeklyVolumes(){
+  const out = {};
+  GROUPS.forEach(g => { out[g] = { ego: 0, course: 0, causes: {} }; });
+  EGO_IDS.filter(id => balEgo[id]).forEach(id => {
+    const r = ROUTINES.find(x => x.id === id);
+    r.exercises.forEach(e => {
+      if(e.warmup || e.section === 'Finale') return;
+      const g = MUSCLE_GROUP[(e.muscles || [])[0]];
+      if(g) out[g].ego += e.sets;
+    });
+  });
+  BAL_EXTRA.forEach(x => {
+    const r = ROUTINES.find(q => q.id === x.id);
+    const times = balExtra[x.id] || 0;
+    if(!r || !times) return;
+    r.exercises.forEach(e => {
+      if(e.warmup) return;
+      const g = MUSCLE_GROUP[(e.muscles || [])[0]];
+      if(g) out[g].ego += e.sets * times * x.factor;
+    });
+  });
+  GYM_SCHEDULE.filter(c => myGymWeek[gymKey(c)]).forEach(c => {
+    const r = COURSE_RULES[c.name] || {};
+    GROUPS.forEach(g => { if(r[g]){ out[g].course += courseEquivSets(r[g]); out[g].causes[c.name] = (out[g].causes[c.name] || 0) + 1; } });
+  });
+  return out;
+}
+function toggleBalEgo(id){ balEgo[id] = !balEgo[id]; renderBalance(); }
+function openBalance(){ showView('view-balance'); renderBalance(); }
+function renderBalance(){
+  document.getElementById('bal-ego').innerHTML = EGO_IDS.map(id => {
+    const r = ROUTINES.find(x => x.id === id);
+    return '<div class="crs-row"><div class="crs-name">' + r.title + '</div><button class="crs-btn' + (balEgo[id] ? ' done' : '') + '" onclick="toggleBalEgo(\'' + id + '\')">' + (balEgo[id] ? '✓ Sì' : 'No') + '</button></div>';
+  }).join('');
+  document.getElementById('bal-ego').innerHTML += BAL_EXTRA.map(x => {
+    const r = ROUTINES.find(q => q.id === x.id), t = balExtra[x.id] || 0;
+    return '<div class="crs-row" style="border-top:1px solid var(--border); margin-top:6px;"><div><div class="crs-name">➕ ' + r.title + '</div><div class="crs-time">scheda extra · ' + extraSets(x.id) + ' serie a sessione (valgono la metà con gli elastici) · volte a settimana</div></div>' +
+      '<div style="display:flex; align-items:center; gap:8px; flex:0 0 auto;"><button class="crs-btn" onclick="stepBalExtra(\'' + x.id + '\',-1)">−</button><b>' + t + '</b><button class="crs-btn" onclick="stepBalExtra(\'' + x.id + '\',1)">+</button></div></div>';
+  }).join('');
+  const v = weeklyVolumes();
+  const many = [], few = [];
+  let html = '';
+  GROUPS.forEach(g => {
+    const x = v[g], tot = Math.round((x.ego + x.course) * 10) / 10, rg = BAL_RANGE[g];
+    let st, col;
+    if(tot < rg[0]){ st = 'POCO'; col = '#3498DB'; few.push(g); }
+    else if(tot > rg[1]){ st = 'TANTO'; col = '#E74C3C'; many.push(g); }
+    else { st = 'OK'; col = '#34C759'; }
+    const max = 40;
+    const causes = Object.keys(x.causes).map(n => n + (x.causes[n] > 1 ? ' ×' + x.causes[n] : '')).join(', ');
+    html += '<div class="bal-row"><div class="bal-top"><span>' + GROUP_LABEL[g] + '</span><span class="bal-badge" style="background:' + col + '">' + st + ' · ' + tot + ' serie</span></div>' +
+      '<div class="bal-bar"><div style="width:' + Math.min(100, x.ego / max * 100) + '%; background:#F97316;"></div><div style="width:' + Math.min(100 - Math.min(100, x.ego / max * 100), x.course / max * 100) + '%; background:#3498DB;"></div></div>' +
+      '<div class="bal-note">🟠 Ego ' + x.ego + ' · 🔵 corsi ≈ ' + Math.round(x.course * 10) / 10 + (causes ? ' (' + causes + ')' : '') + '</div></div>';
+  });
+  document.getElementById('bal-body').innerHTML = html;
+  const adv = [];
+  many.forEach(g => {
+    const x = v[g];
+    const main = Object.keys(x.causes).sort((a, b) => (COURSE_RULES[b][g] * x.causes[b]) - (COURSE_RULES[a][g] * x.causes[a]))[0];
+    adv.push('<b>' + GROUP_LABEL[g] + ': troppo.</b> ' + (main ? 'Il contributo maggiore dei corsi viene da ' + main + ': se vuoi tenere Ego completo, rinuncia a qualche corso di quel tipo o fai meno serie.' : 'Dipende solo dagli Ego: valuta se fare un workout in meno.'));
+  });
+  few.forEach(g => {
+    const hasEgo = EGO_IDS.some(id => ROUTINES.find(r => r.id === id).exercises.some(e => MUSCLE_GROUP[(e.muscles || [])[0]] === g));
+    adv.push('<b>' + GROUP_LABEL[g] + ': poco.</b> ' + (hasEgo ? 'Attiva il workout Ego che lo contiene o aggiungi un corso adatto.' : 'Nelle schede Ego non c\'è lavoro diretto per questo gruppo: lo copri con i corsi (Pump, TBW) o con la scheda extra "Pettorali con Elastici" (imposta qui sopra 1-2 volte a settimana).'));
+  });
+  document.getElementById('bal-advice').innerHTML = '<div style="font-weight:800; margin-bottom:6px;">Cosa fare</div>' + (adv.length ? '<ul class="notes-list">' + adv.map(a => '<li>' + a + '</li>').join('') + '</ul>' : '<div style="font-size:14px;">Nessuno squilibrio evidente con questa combinazione.</div>');
+}
+
 /* ============ REGISTRO ALLENAMENTI + CALENDARIO ============ */
 // ac_log = [ {d:'AAAA-MM-GG', t:ISO, id, title, done:bool, ex:n esercizi completati, tot:n esercizi} ]
 function isoLocal(dt){ return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); }
@@ -1682,51 +1790,71 @@ function renderResumeCard(){
 /* ============ PIANO DEL GIORNO (corsi + Ego) ============ */
 const DAYS_ALL = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const EGO_IDS = ['coach-w1','coach-w2','coach-w3'];
-// cosa "copre" ogni corso: cardio / addominali / gambe / parte alta (1 = pieno, 0.5 = parziale)
+// intensità dei corsi: peso 0-1 per gruppo muscolare (1 = lavoro pieno, 0.5 = medio, ~0.25 = leggero)
 const COURSE_RULES = {
   'H.I.I.T.':{cardio:1}, 'Tabata':{cardio:1}, 'Circuit':{cardio:1}, 'EMOM':{cardio:1}, 'Cardio Tone':{cardio:1},
   'Zumba Fitness':{cardio:1}, 'Step Dance':{cardio:1}, 'Salsa':{cardio:1}, 'Diva Fitness':{cardio:1},
-  'ABS':{abs:1}, 'SixPack':{abs:1}, 'GAG':{abs:1, legs:1},
-  'Legs and Butt':{legs:1}, 'Booty Workout':{legs:1}, 'Upper Body':{upper:1},
-  'Pump':{legs:0.5, upper:0.5}, 'TBW':{legs:0.5, upper:0.5},
+  'ABS':{abs:1}, 'SixPack':{abs:1}, 'GAG':{abs:1, legs:0.8},
+  'Legs and Butt':{legs:1}, 'Booty Workout':{legs:1},
+  'Upper Body':{back:0.5, biceps:0.5, triceps:0.5, shoulders:0.2},
+  'Pump':{legs:0.5, chest:0.4, back:0.4, shoulders:0.4, biceps:0.4, triceps:0.4},
+  'TBW':{legs:0.5, chest:0.4, back:0.4, shoulders:0.4, biceps:0.4, triceps:0.4},
   'Pilates':{}, 'Yoga':{}, 'Postural':{}
 };
-const MUSCLE_GROUP = { 'Gambe':'legs', 'Schiena':'upper', 'Spalle':'upper', 'Bicipiti':'upper', 'Tricipiti':'upper' };
-const GROUP_LABEL = { legs:'Gambe e glutei', upper:'Spalle, braccia e dorsali' };
+const MUSCLE_GROUP = { 'Grande Pettorale':'chest', 'Piccolo Pettorale':'chest', 'Pettorali':'chest', 'Gambe':'legs', 'Schiena':'back', 'Spalle':'shoulders', 'Bicipiti':'biceps', 'Tricipiti':'triceps' };
+const GROUPS = ['legs','chest','back','shoulders','biceps','triceps'];
+const GROUP_LABEL = { legs:'Gambe e glutei', chest:'Petto', back:'Dorsali', shoulders:'Spalle', biceps:'Bicipiti', triceps:'Tricipiti' };
 function coursesForDay(day){ return GYM_SCHEDULE.filter(c => c.day === day && myGymWeek[gymKey(c)]); }
 function planForDay(day){
   const courses = coursesForDay(day);
-  const L = { legs:0, upper:0, causes:{legs:[], upper:[]}, cardio:[], abs:[] };
+  const L = { cardio:[], abs:[], causes:{} };
+  GROUPS.forEach(g => { L[g] = 0; L.causes[g] = []; });
   courses.forEach(c => {
     const r = COURSE_RULES[c.name] || {};
     if(r.cardio && !L.cardio.includes(c.name)) L.cardio.push(c.name);
     if(r.abs && !L.abs.includes(c.name)) L.abs.push(c.name);
-    ['legs','upper'].forEach(g => { if(r[g]){ L[g] = Math.max(L[g], r[g]); if(!L.causes[g].includes(c.name)) L.causes[g].push(c.name); } });
+    GROUPS.forEach(g => { if(r[g]){ L[g] = Math.min(1, L[g] + r[g]); if(!L.causes[g].includes(c.name)) L.causes[g].push(c.name); } });
   });
+  const idx = Math.max(0, DAYS_ALL.indexOf(day));
+  const date = weekDateISO(idx);
+  const egoLog = loadLog().filter(e => !e.type && EGO_IDS.includes(e.id));
   const routines = EGO_IDS.map(id => ROUTINES.find(r => r.id === id));
-  const start = Math.max(0, DAYS_ALL.indexOf(day));
-  let best = 0, bestScore = Infinity;
-  for(let i = 0; i < 3; i++){
-    const j = (start + i) % 3;
-    let score = 0;
-    routines[j].exercises.forEach(e => {
+  const info = routines.map(r => {
+    let overlap = 0;
+    r.exercises.forEach(e => {
       if(e.warmup || e.section === 'Finale') return;
       const g = MUSCLE_GROUP[(e.muscles || [])[0]];
-      if(g) score += L[g] * e.sets;
+      if(g) overlap += L[g] * e.sets;
     });
-    if(score < bestScore){ bestScore = score; best = j; }
+    const last = egoLog.filter(e => e.id === r.id && e.d < date).map(e => e.d).sort().pop();
+    const since = last ? Math.round((new Date(date + 'T12:00:00') - new Date(last + 'T12:00:00')) / 86400000) : null;
+    let score = overlap;
+    if(since === null) score -= 14 * 0.3;
+    else { if(since <= 1) score += 50; else if(since === 2) score += 10; score -= Math.min(since, 14) * 0.3; }
+    return { r, overlap, since, score };
+  });
+  let best = 0, bestScore = Infinity;
+  for(let i = 0; i < 3; i++){
+    const j = (idx + i) % 3;
+    if(info[j].score < bestScore){ bestScore = info[j].score; best = j; }
   }
   const routine = routines[best];
   const skips = [], reduce = [];
   if(L.cardio.length) skips.push({ short:'il cardio iniziale', text:`<b>Cardio iniziale</b> (già fatto con ${L.cardio.join(', ')})` });
   if(L.abs.length) skips.push({ short:'gli addominali finali', text:`<b>Addominali finali</b> (già fatti con ${L.abs.join(', ')})` });
-  ['legs','upper'].forEach(g => {
-    if(L[g] > 0 && routine.exercises.some(e => MUSCLE_GROUP[(e.muscles||[])[0]] === g)){
-      const n = L[g] >= 1 ? 2 : 1;
-      reduce.push(`${GROUP_LABEL[g]}: già lavorati da ${L.causes[g].join(', ')} → ${n} ${n === 1 ? 'serie in meno' : 'serie in meno'} per esercizio.`);
+  GROUPS.forEach(g => {
+    if(L[g] >= 0.4 && routine.exercises.some(e => MUSCLE_GROUP[(e.muscles||[])[0]] === g)){
+      const n = L[g] >= 0.75 ? 2 : 1;
+      reduce.push(`${GROUP_LABEL[g]}: già lavorati da ${L.causes[g].join(', ')} → ${n} ${n === 1 ? 'serie' : 'serie'} in meno per esercizio.`);
     }
   });
-  return { day, courses, routine, skips, reduce };
+  const short = r => r.title.split(' — ')[0];
+  let why = courses.length ? 'Sovrapposizione con i corsi (più bassa = meglio): ' + info.map(x => short(x.r) + ' ' + (Math.round(x.overlap * 10) / 10)).join(' · ') + '.' : 'Nessun corso selezionato: seguo la rotazione 1, 2, 3.';
+  const bi = info[best];
+  if(bi.since !== null) why += ' Ultima volta ' + short(routine) + ': ' + (bi.since === 1 ? 'ieri' : bi.since + ' giorni fa') + '.';
+  const recent = info.filter((x, j) => j !== best && x.since !== null && x.since <= 1).map(x => short(x.r));
+  if(recent.length) why += ' Evitato ' + recent.join(', ') + ' (fatto ieri o oggi).';
+  return { day, courses, routine, skips, reduce, why, date };
 }
 let activePlanDay = DAYS_ALL[(new Date().getDay() + 6) % 7];
 function openDayPlan(day){
@@ -1748,11 +1876,15 @@ function renderPlanBody(){
   } else {
     h += sec('#6B7280', '🌅 Corsi — FitActive', '<div style="color:var(--text-dim); font-size:14px;">Nessun corso selezionato per questo giorno. Scegli i corsi in "Corsi in Palestra": qui compaiono i consigli aggiornati.</div>');
   }
-  h += sec('#F97316', '💪 Ego del giorno', `<div style="font-size:17px; font-weight:800; margin-bottom:10px;">${p.routine.title}</div><button class="btn btn-primary" onclick="startRoutineById('${p.routine.id}')">Inizia ${p.routine.title.split(' — ')[0]}</button>`);
+  h += sec('#F97316', '💪 Ego del giorno', `<div style="font-size:17px; font-weight:800; margin-bottom:6px;">${p.routine.title}</div><div style="font-size:12px; color:var(--text-dim); margin-bottom:10px; line-height:1.4;">${p.why}</div><button class="btn btn-primary" onclick="startRoutineById('${p.routine.id}')">Inizia ${p.routine.title.split(' — ')[0]}</button>`);
   if(p.skips.length) h += sec('#27AE60', '✂️ Puoi saltare', li(p.skips.map(x => x.text)));
   if(p.reduce.length) h += sec('#F39C12', '⬇️ Riduci', li(p.reduce));
+  const wv = weeklyVolumes();
+  if(wv.chest.ego + wv.chest.course < BAL_RANGE.chest[0]){
+    h += sec('#E91E63', '➕ Extra petto (facoltativo)', '<div style="font-size:14px; margin-bottom:10px;">Il petto nelle schede Ego non è allenato: se hai energie, aggiungi la scheda con gli elastici (20-30 min), meglio 1-2 volte a settimana.</div><button class="btn btn-secondary" onclick="startRoutineById(\'pettorali-elastici\')">Inizia Pettorali con Elastici</button>');
+  }
   h += sec('#8E44AD', '⏱ Ordine consigliato', li([
-    p.courses.length ? 'Prima i corsi FitActive, poi Ego almeno 4-5 ore dopo (pomeriggio o sera).' : 'Workout completo, quando preferisci.',
+    p.courses.length ? 'Fai Ego subito dopo l\'ultimo corso, in continuità: niente cardio di riscaldamento, parti dai gruppi meno allenati e lascia per ultimi quelli già lavorati (addominali per ultimi).' : 'Workout completo, quando preferisci.',
     'Nei giorni con corsi di gambe o pesi evita di caricare gli stessi muscoli subito dopo.'
   ]));
   h += '<p class="sub" style="font-size:12px;">Sono consigli generali: le serie da ridurre non cambiano le tue schede. Lascia almeno un giorno più leggero a settimana (Pilates, Yoga o riposo).</p>';
