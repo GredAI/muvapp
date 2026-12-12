@@ -1038,19 +1038,18 @@ const DIET_PLAN = {
       'Bevande 0 kcal/light libere; dolcificanti e salse 0 kcal con moderazione; caffè/tè senza zucchero.',
       'Pasti distanziati di circa 2,5–3 ore.',
       'Pasto solido post-allenamento entro 1–1,30 h dalla fine dell\'allenamento e dello shaker.' ]},
-    { title:'Colazione (scegli una)', items:[
-      '1) 200 g Skyr o yogurt greco zero lattosio + 40 g crema di riso + 30 g marmellata tipo Hero zero',
-      '2) 200 g albumi + 45 g crema di riso + 30 g marmellata Hero zero',
-      '3) 160 g albumi + 1 uovo intero + 40 g Wasa integrali' ]},
+    { title:'Colazione (a giorni alterni)', items:[
+      '1) 40 g proteine + 20 g crema di riso',
+      '2) 160 g albumi + 45 g crema di riso (pancake) + 30 g marmellata Hero zero' ]},
     { title:'Spuntino mattina', items:['1 uovo intero + 150 g albumi'] },
-    { title:'Spuntino pomeriggio (scegli uno)', items:['1) 150 g yogurt greco zero','2) 35 g proteine isolate','3) 160 g albume'] },
+    { title:'Spuntino pomeriggio (scegli uno)', items:['1) 35 g proteine solubili','2) 160 g albume'] },
     { title:'Pranzo', items:[
-      'Primo (scegli uno): 60 g pasta di farro/kamut · 60 g cous cous integrale · 70 g riso Venere',
+      'Primo: 150 g patate cotte al forno con la buccia',
       'Secondo (scegli uno): 1) 150 g petto di pollo o pesce bianco · 2) 150 g vitello magro · 3) 150 g gamberetti decongelati',
-      'Contorno (scegli uno): 200 g zucchine · 200 g finocchi · 160 g carote',
+      'Contorno (scegli uno): 100 g zucchine · 150 g finocchi · 80 g carote',
       'Aggiungi sempre 5 g di olio EVO (a crudo).' ]},
     { title:'Cena', items:[
-      '1) 160 g patate + 180 g merluzzo o nasello, oppure 160 g vitello (max 2 volte a settimana) + 200 g finocchi + 50 g avocado',
+      '1) 150 g patate + 180 g merluzzo o nasello, oppure 160 g vitello (max 2 volte a settimana) + 100 g finocchi, oppure 80 g zucchine + 50 g avocado',
       '2) Oppure un\'altra combinazione del pranzo non ancora consumata.' ]},
     { title:'Integrazione', items:[
       '3 "Alc Plus Why Sport" prima dell\'allenamento',
@@ -1071,21 +1070,19 @@ const SUBS = [
     ['250 g','Albumi','meno proteine (≈ 26 g)'] ]},
   { title:'Spuntino del mattino', color:'#F39C12', ref:'1 uovo + 150 g albumi', macro:'≈ 150 kcal · 23 g proteine', items:[
     ['100 g','Tonno al naturale (scolato)'], ['150 g','Fiocchi di latte light'], ['80 g','Bresaola','sale alto'], ['30 g','Proteine isolate','≈ 110 kcal · 27 g proteine'] ]},
-  { title:'Spuntino del pomeriggio — yogurt', color:'#16A085', ref:'150 g yogurt greco zero', macro:'≈ 85 kcal · 15 g proteine', items:[
+  { title:'Spuntino del pomeriggio — albume', color:'#16A085', ref:'160 g albume', macro:'≈ 75 kcal · 17 g proteine', items:[
     ['80-100 g + 1 uovo','Albume + uovo intero','≈ 115-125 kcal · 15-17 g proteine · ≈ 5 g grassi'], ['150 g','Skyr','≈ 95 kcal · 16 g proteine'], ['150 g','Fiocchi di latte light','≈ 105 kcal · 18 g proteine'] ]},
-  { title:'Spuntino del pomeriggio — proteine isolate', color:'#16A085', ref:'35 g proteine isolate', macro:'≈ 130 kcal · 31 g proteine', items:[
+  { title:'Spuntino del pomeriggio — proteine solubili', color:'#16A085', ref:'35 g proteine solubili', macro:'≈ 130 kcal · 31 g proteine', items:[
     ['300 g','Albume','≈ 147 kcal · 31 g proteine · ≈ 1 g grassi'], ['240 g + 1 uovo','Albume + uovo intero','≈ 190 kcal · 31 g proteine · ≈ 5 g grassi'], ['250 g','Fiocchi di latte light','≈ 175 kcal · 30 g proteine'] ]},
-  { title:'Colazione — carboidrato', color:'#8E44AD', ref:'40 g crema di riso', macro:'≈ 145 kcal · 32 g carboidrati', items:[
-    ['40 g','Fiocchi d\'avena','più fibra, circa 3 g di grassi'], ['40 g','Wasa integrali'], ['40 g','Fette biscottate integrali'] ]},
-  { title:'Primo di pranzo', color:'#3498DB', ref:'60 g pasta di farro o kamut', macro:'≈ 205 kcal · 40 g carboidrati', items:[
-    ['60 g','Cous cous integrale'], ['70 g','Riso Venere','già nel piano'], ['55-60 g','Riso integrale o basmati'], ['60 g','Pasta integrale'],
-    ['80 g','Pane integrale'], ['250 g','Patate'], ['130 g','Gnocchi di patate','meno fibra, indice glicemico più alto: scambio occasionale'] ]},
-  { title:'Patate a cena', color:'#27AE60', ref:'160 g patate', macro:'≈ 125 kcal · 28 g carboidrati', items:[
-    ['80 g','Gnocchi di patate','quasi il doppio delle kcal delle patate: dimezza il peso'], ['35 g','Riso o pasta (a crudo)'], ['50 g','Pane integrale'], ['140 g','Patate dolci'] ]},
+  { title:'Colazione — carboidrato', color:'#8E44AD', ref:'crema di riso: 20 g (colazione 1) · 45 g (colazione 2)', macro:'≈ 72 kcal · 16 g carboidrati · ≈ 162 kcal · 36 g carboidrati', items:[
+    ['20 g / 45 g','Fiocchi d\'avena','più fibra, un po\' di grassi'], ['20 g / 45 g','Wasa integrali'], ['20 g / 45 g','Fette biscottate integrali'] ]},
+  { title:'Patate (pranzo e cena)', color:'#3498DB', ref:'150 g patate cotte al forno con la buccia', macro:'≈ 140 kcal · 31 g carboidrati', items:[
+    ['45 g','Cous cous integrale (a crudo)'], ['45 g','Riso Venere o integrale (a crudo)'], ['40 g','Riso basmati o bianco (a crudo)'], ['45 g','Pasta integrale o di farro/kamut (a crudo)'],
+    ['65 g','Pane integrale'], ['150 g','Patate dolci al forno'], ['100 g','Gnocchi di patate','meno fibra, indice glicemico più alto: scambio occasionale'] ]},
   { title:'Frutta', color:'#E67E22', ref:'50 g banana', macro:'≈ 45 kcal · 10 g carboidrati', items:[
     ['100 g','Mela o pera'], ['100 g','Arancia'], ['150 g','Frutti di bosco o fragole'] ]},
-  { title:'Contorno', color:'#2ECC71', ref:'200 g zucchine o finocchi', macro:'≈ 35-40 kcal', items:[
-    ['200 g','Spinaci, bietole, broccoli, cavolfiore'], ['200 g','Cetrioli, insalata, pomodori, peperoni'], ['160 g','Carote','già nel piano, più zuccheri'] ]},
+  { title:'Contorno', color:'#2ECC71', ref:'100 g zucchine, 150 g finocchi o 80 g carote', macro:'≈ 17-45 kcal', items:[
+    ['100 g','Spinaci, bietole, broccoli, cavolfiore'], ['100 g','Cetrioli, insalata, pomodori, peperoni'] ]},
   { title:'Grassi', color:'#F1C40F', ref:'5 g olio extravergine a crudo', macro:'≈ 45 kcal', items:[
     ['8 g','Mandorle o noci'] ]},
 ];
